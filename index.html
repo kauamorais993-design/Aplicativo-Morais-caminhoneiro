@@ -105,6 +105,7 @@ h2{margin-top:26px}
 .bar #msg.err{background:var(--red);color:#fff}
 .bar #save{width:auto;min-width:140px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .danger{color:var(--red);border-color:var(--red)}
+.cg,.cgh{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 </style>
 </head>
 <body>
@@ -185,6 +186,7 @@ h2{margin-top:26px}
 <ul class="vlist" id="ilist"></ul>
 </section>
 
+<p class="note" id="ver">Versão de 23/12, 12h15</p>
 <div class="bar" id="bar"><span id="msg" role="status"></span><button type="button" class="main" id="save" hidden>Salvar</button></div>
 </main>
 <script>{
@@ -265,11 +267,12 @@ const motDoMes=ym=>st.motMes[ym]!==undefined&&st.motMes[ym]!==''?num(st.motMes[y
 const fixosSoma=()=>st.fixos.reduce((a,f)=>a+num(f.v),0);
 const fixosDoMes=ym=>fixosSoma()+motDoMes(ym);
 function linha(l){const pr=num(l.pr),km=int(l.km)||0,c=cons();const ok=pr>0&&km>0&&c>0;const lit=ok?km/c:0;return {ok,pr,km,lit,val:ok?r2(lit*pr):0}}
+function cargas(v){if(!Array.isArray(v.cargas)){v.cargas=[{id:nid(),ton:v.ton??'',ptn:v.ptn??''}];delete v.ton;delete v.ptn}return v.cargas}
 function viagem(v){
   const ls=(v.linhas||[]).map(linha).filter(x=>x.ok);
   const km=ls.reduce((a,x)=>a+x.km,0),lit=ls.reduce((a,x)=>a+x.lit,0),diesel=ls.reduce((a,x)=>a+x.val,0);
   const outros=num(v.ped)+num(v.com)+num(v.out);
-  const frete=r2(num(v.ton)*num(v.ptn));
+  const frete=r2(cargas(v).reduce((s,c)=>s+num(c.ton)*num(c.ptn),0));
   const sobra=frete-diesel-outros;
   const parte=fixosDoMes(ymOf(v.d)||ymOf(today()))/viasMes();
   return {km,lit,diesel,outros,frete,sobra,parte,lucro:sobra-parte};
@@ -312,7 +315,7 @@ $('save').addEventListener('click',saveArt);
 /* ---------- navegação ---------- */
 let mesAtual=ymOf(today());
 function go(view){location.hash=view}
-const vazia=v=>!v.dest&&!v.ptn&&!v.ped&&!v.com&&!v.out&&!v.obs&&!(v.linhas||[]).some(l=>l.loc||l.pr||l.km);
+const vazia=v=>!v.dest&&!cargas(v).some(c=>num(c.ptn)>0)&&!v.ped&&!v.com&&!v.out&&!v.obs&&!(v.linhas||[]).some(l=>l.loc||l.pr||l.km);
 function route(){
   const h=location.hash.slice(1)||'viagens';
   const n0=st.viagens.length;st.viagens=st.viagens.filter(v=>!vazia(v)||'viagem-'+v.id===h);if(st.viagens.length!==n0)changed();
@@ -340,7 +343,7 @@ function drawList(){
 }
 $('vlist').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b){go('viagem-'+b.dataset.open);scrollTo(0,0)}});
 $('nova').addEventListener('click',()=>{
-  const v={id:nid(),d:today(),dest:'',ton:'19',ptn:'',rec:false,linhas:[0,1,2].map(()=>({id:nid(),loc:'',pr:'',km:''})),ped:'',com:'',out:'',obs:''};
+  const v={id:nid(),d:today(),dest:'',cargas:[{id:nid(),ton:'19',ptn:''}],rec:false,linhas:[0,1,2].map(()=>({id:nid(),loc:'',pr:'',km:''})),ped:'',com:'',out:'',obs:''};
   st.viagens.push(v);changed();go('viagem-'+v.id);scrollTo(0,0);
 });
 
@@ -348,6 +351,12 @@ $('nova').addEventListener('click',()=>{
 let curId=null;
 const cur=()=>st.viagens.find(v=>v.id===curId);
 function inp(id,f,val,ph,mode,fmt){return '<input type="text" id="'+id+'" data-v="'+f+'" value="'+esc(fmt?fmtFinal(val,fmt):val)+'" placeholder="'+ph+'" autocomplete="off"'+(fmt?' data-fmt="'+fmt+'"':'')+(mode?' inputmode="'+mode+'"':'')+'>'}
+function cargaHTML(c,i){
+  return '<div class="ln cg" data-id="'+esc(c.id)+'">'+
+  '<input type="text" data-c="ton" value="'+esc(c.ton)+'" aria-label="Toneladas da carga '+(i+1)+'" placeholder="Ex.: 10" inputmode="decimal" autocomplete="off">'+
+  '<input type="text" data-c="ptn" data-fmt="money" value="'+esc(fmtFinal(c.ptn,'money'))+'" aria-label="Preço da tonelada da carga '+(i+1)+'" placeholder="R$ 0,00" inputmode="decimal" autocomplete="off">'+
+  '<div class="out"><span data-o></span><button type="button" data-cdel aria-label="Apagar carga '+(i+1)+'">Apagar</button></div></div>';
+}
 function lineHTML(l,i){
   return '<div class="ln" data-id="'+esc(l.id)+'">'+
   '<input type="text" data-l="loc" value="'+esc(l.loc)+'" aria-label="Local da linha '+(i+1)+'" placeholder="Local" autocomplete="off">'+
@@ -362,8 +371,9 @@ function drawTrip(id){
   '<div class="row"><label for="v-d">Data<input type="date" id="v-d" data-v="d" value="'+esc(v.d)+'"></label>'+
   '<label for="v-dest">Para onde<input type="text" id="v-dest" data-v="dest" value="'+esc(v.dest)+'" placeholder="Ex.: Manaus → Porto Velho" autocomplete="off"></label></div>'+
   '<div class="big" aria-live="polite"><div><b id="v-lucro">–</b><span>lucro da viagem</span></div><div><b id="v-km">–</b><span>km rodados</span></div></div>'+
-  '<h2>Frete</h2><div class="row"><label for="v-ton">Toneladas'+inp('v-ton','ton',v.ton,'19','decimal')+'</label>'+
-  '<label for="v-ptn">Preço da tonelada'+inp('v-ptn','ptn',v.ptn,'R$ 0,00','decimal','money')+'</label></div>'+
+  '<h2>Frete</h2><p class="hint">Uma linha para cada carga. Se carregou 10 t num preço e mais 9 t em outro, use duas linhas.</p>'+
+  '<div class="grid"><div class="gh cgh"><span>Toneladas</span><span>Preço da tonelada</span></div><div id="v-cargas">'+cargas(v).map(cargaHTML).join('')+'</div></div>'+
+  '<div class="btns"><button type="button" id="v-cadd">+ Adicionar carga</button></div>'+
   '<label class="check"><input type="checkbox" id="v-rec" data-v="rec"'+(v.rec?' checked':'')+'> Frete já recebido</label>'+
   '<h2>Diesel em cada posto</h2><p class="hint" id="v-cons"></p>'+
   '<div class="grid"><div class="gh"><span>Local</span><span>Preço do litro</span><span>Km rodados</span></div><div id="v-linhas">'+v.linhas.map(lineHTML).join('')+'</div></div>'+
@@ -379,13 +389,16 @@ function drawTrip(id){
 }
 function updTrip(){
   const v=cur();if(!v)return;const c=viagem(v);
+  const cgOk=cargas(v).filter(x=>num(x.ton)>0&&num(x.ptn)>0),tonT=cgOk.reduce((s,x)=>s+num(x.ton),0),nCg=cgOk.length;
+  $('v-cargas').querySelectorAll('.cg').forEach(el=>{const x=v.cargas.find(y=>y.id===el.dataset.id);if(!x)return;const o=el.querySelector('[data-o]');const t=num(x.ton),p=num(x.ptn);
+    if(t>0&&p>0)o.innerHTML='Frete desta carga: <b>'+brl(r2(t*p))+'</b>';else o.textContent=(x.ton||x.ptn)?'Falta as toneladas ou o preço':''});
   $('v-cons').textContent='Os litros são calculados com '+nf(cons()||0,2)+' km por litro (muda em Simulação › Ajustes).';
   $('v-linhas').querySelectorAll('.ln').forEach(el=>{const l=v.linhas.find(x=>x.id===el.dataset.id);if(!l)return;const r=linha(l),o=el.querySelector('[data-o]');
     if(r.ok)o.innerHTML='<b>'+nf(r.lit,1)+' litros</b> · <b>'+brl(r.val)+'</b>';else o.textContent=(l.pr||l.km)?'Falta o preço ou os km':''});
   $('v-lucro').textContent=brl(c.lucro);$('v-lucro').style.color=c.lucro<0?'var(--red)':'';
   $('v-km').textContent=nf(c.km,0);
   $('v-det').innerHTML=
-   '<li><span>Frete ('+nf(num(v.ton),1).replace(/,0$/,'')+' t × '+brl(num(v.ptn))+')</span><span>'+brl(c.frete)+'</span></li>'+
+   '<li><span>Frete ('+nf(tonT,1).replace(/,0$/,'')+' t'+(nCg>1?', '+nCg+' cargas':'')+')</span><span>'+brl(c.frete)+'</span></li>'+
    '<li><span>Diesel ('+nf(c.lit,0)+' litros)</span><span>'+brl(-c.diesel)+'</span></li>'+
    (c.outros?'<li><span>Pedágio, comida e outros</span><span>'+brl(-c.outros)+'</span></li>':'')+
    '<li class="tot"><span>Sobra da viagem</span><span>'+brl(c.sobra)+'</span></li>'+
@@ -396,6 +409,7 @@ function updTrip(){
 $('vbody').addEventListener('input',e=>{
   const v=cur();if(!v)return;const t=e.target;
   if(t.dataset.v){v[t.dataset.v]=t.type==='checkbox'?t.checked:t.value}
+  else if(t.dataset.c){const x=cargas(v).find(y=>y.id===t.closest('.cg').dataset.id);if(x)x[t.dataset.c]=t.value}
   else if(t.dataset.l){const l=v.linhas.find(x=>x.id===t.closest('.ln').dataset.id);if(l)l[t.dataset.l]=t.value}
   else return;
   changed();updTrip();
@@ -403,6 +417,8 @@ $('vbody').addEventListener('input',e=>{
 $('vbody').addEventListener('change',e=>{if(e.target.type==='checkbox'){const v=cur();if(v){v.rec=e.target.checked;changed();updTrip()}}});
 $('vbody').addEventListener('click',e=>{
   const v=cur();if(!v)return;const t=e.target;
+  if(t.closest('[data-cdel]')){const id=t.closest('.cg').dataset.id;v.cargas=cargas(v).filter(x=>x.id!==id);if(!v.cargas.length)v.cargas.push({id:nid(),ton:'',ptn:''});changed();drawTrip(v.id);return}
+  if(t.id==='v-cadd'){cargas(v).push({id:nid(),ton:'',ptn:''});changed();drawTrip(v.id);const cs=$('v-cargas').querySelectorAll('.cg');cs[cs.length-1].querySelector('input').focus();return}
   if(t.closest('[data-del]')){const id=t.closest('.ln').dataset.id;v.linhas=v.linhas.filter(x=>x.id!==id);if(!v.linhas.length)v.linhas.push({id:nid(),loc:'',pr:'',km:''});changed();drawTrip(v.id);return}
   if(t.id==='v-add'){v.linhas.push({id:nid(),loc:'',pr:'',km:''});changed();drawTrip(v.id);const ls=$('v-linhas').querySelectorAll('.ln');ls[ls.length-1].querySelector('input').focus();return}
   if(t.id==='v-del'){$('v-del-ok').hidden=false;return}
@@ -484,7 +500,11 @@ hot?.snapshot?.(()=>({st,dirty}));
 if(hot?.ready)hot.ready(d=>{if(d&&d.dirty&&d.st&&d.st.v===4){st=d.st;dirty=true;$('save').hidden=!ART;route()}});
 if(!ART){
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
-  if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  if('serviceWorker' in navigator){
+    const had=!!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;try{if(sessionStorage.getItem('sw-recarregou'))return;sessionStorage.setItem('sw-recarregou','1')}catch(x){}location.reload()});
+    addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update?.()).catch(()=>{}));
+  }
 }
 }
 </script>

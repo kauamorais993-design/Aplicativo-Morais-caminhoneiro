@@ -153,7 +153,7 @@ h2{margin-top:26px}
 <label for="a-via">Viagens num mês normal<input type="text" id="a-via" inputmode="numeric" autocomplete="off"></label>
 </div>
 <label for="a-luc" class="one">Lucro desejado no valor ideal (%)<input type="text" id="a-luc" inputmode="decimal" autocomplete="off"></label>
-<p class="note">O consumo também calcula os litros das viagens. As viagens num mês dividem os gastos fixos entre elas.</p>
+<p class="note">O consumo também calcula os litros das viagens. As viagens num mês servem só para a Simulação. Nas viagens salvas, os gastos fixos e o motorista do mês são divididos pelas viagens anotadas naquele mês.</p>
 </details>
 </section>
 
@@ -186,7 +186,7 @@ h2{margin-top:26px}
 <ul class="vlist" id="ilist"></ul>
 </section>
 
-<p class="note" id="ver">Versão de 23/12, 12h15</p>
+<p class="note" id="ver">Versão de 23/12, 12h35</p>
 <div class="bar" id="bar"><span id="msg" role="status"></span><button type="button" class="main" id="save" hidden>Salvar</button></div>
 </main>
 <script>{
@@ -263,6 +263,8 @@ try{sim={...sim,...(JSON.parse(localStorage.getItem(SKEY)||'{}')||{})}}catch(e){
 /* ---------- contas ---------- */
 const cons=()=>num(st.cons);
 const viasMes=()=>num(st.via)||1;
+const ymV=v=>ymOf(v.d)||ymOf(today());
+const viagensNoMes=ym=>Math.max(1,st.viagens.filter(v=>ymV(v)===ym).length);
 const motDoMes=ym=>st.motMes[ym]!==undefined&&st.motMes[ym]!==''?num(st.motMes[ym]):num(st.mot);
 const fixosSoma=()=>st.fixos.reduce((a,f)=>a+num(f.v),0);
 const fixosDoMes=ym=>fixosSoma()+motDoMes(ym);
@@ -274,8 +276,8 @@ function viagem(v){
   const outros=num(v.ped)+num(v.com)+num(v.out);
   const frete=r2(cargas(v).reduce((s,c)=>s+num(c.ton)*num(c.ptn),0));
   const sobra=frete-diesel-outros;
-  const parte=fixosDoMes(ymOf(v.d)||ymOf(today()))/viasMes();
-  return {km,lit,diesel,outros,frete,sobra,parte,lucro:sobra-parte};
+  const ym=ymV(v),nv=viagensNoMes(ym),parte=fixosDoMes(ym)/nv;
+  return {km,lit,diesel,outros,frete,sobra,parte,nv,ym,lucro:sobra-parte};
 }
 function imprevMes(i,ym){
   const n=i.forma==='n'?Math.max(1,int(i.parc)||1):1,start=ymOf(i.d);if(!start)return 0;
@@ -402,7 +404,7 @@ function updTrip(){
    '<li><span>Diesel ('+nf(c.lit,0)+' litros)</span><span>'+brl(-c.diesel)+'</span></li>'+
    (c.outros?'<li><span>Pedágio, comida e outros</span><span>'+brl(-c.outros)+'</span></li>':'')+
    '<li class="tot"><span>Sobra da viagem</span><span>'+brl(c.sobra)+'</span></li>'+
-   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(ymOf(v.d)||ymOf(today())))+' ÷ '+nf(viasMes(),0)+' viagens)</span><span>'+brl(-c.parte)+'</span></li>'+
+   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(c.ym))+' ÷ '+c.nv+(c.nv===1?' viagem':' viagens')+' de '+MESES[Number(c.ym.slice(5))-1]+')</span><span>'+brl(-c.parte)+'</span></li>'+
    '<li class="tot"><span>Lucro da viagem</span><span>'+brl(c.lucro)+'</span></li>';
   $('v-tit').textContent='Viagem de '+dBR(v.d);
 }
@@ -437,7 +439,7 @@ function simulate(){
   $('r-ide-l').textContent='valor ideal da tonelada, com '+nf(luc,0)+'% de lucro';
   $('r-det').innerHTML='<li><span>Diesel ('+nf(lit,0)+' litros)</span><span>'+brl(diesel)+'</span></li>'+
    (ped?'<li><span>Pedágio e comida</span><span>'+brl(ped)+'</span></li>':'')+
-   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(ym))+' ÷ '+nf(viasMes(),0)+')</span><span>'+brl(parte)+'</span></li>'+
+   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(ym))+' ÷ '+nf(viasMes(),0)+' viagens no mês)</span><span>'+brl(parte)+'</span></li>'+
    '<li class="tot"><span>Custo da viagem (frete mínimo)</span><span>'+brl(custo)+'</span></li>'+
    '<li><span>Frete ideal ('+nf(ton,1).replace(/,0$/,'')+' t)</span><span>'+brl(ideT*ton)+'</span></li>'+
    '<li><span>Lucro com o frete ideal</span><span>'+brl(ideT*ton-custo)+'</span></li>';

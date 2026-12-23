@@ -133,12 +133,12 @@ h2{margin-top:26px}
 <h1>Simulação</h1>
 <p class="lead">Antes do caminhão sair. Coloque um preço médio do diesel e a distância. Nada daqui é salvo nas viagens.</p>
 <div class="row">
-<label for="s-preco">Preço médio do litro<input type="text" id="s-preco" inputmode="decimal" autocomplete="off" placeholder="Ex.: 6,95"></label>
-<label for="s-dist">Distância, ida e volta (km)<input type="text" id="s-dist" inputmode="numeric" autocomplete="off" placeholder="Ex.: 2000"></label>
+<label for="s-preco">Preço médio do litro<input type="text" id="s-preco" data-fmt="money" inputmode="decimal" autocomplete="off" placeholder="R$ 6,95"></label>
+<label for="s-dist">Distância, ida e volta (km)<input type="text" id="s-dist" data-fmt="km" inputmode="numeric" autocomplete="off" placeholder="Ex.: 2.000"></label>
 </div>
 <div class="row">
 <label for="s-ton">Carga (toneladas)<input type="text" id="s-ton" inputmode="decimal" autocomplete="off"></label>
-<label for="s-ped">Pedágio e comida<input type="text" id="s-ped" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></label>
+<label for="s-ped">Pedágio e comida<input type="text" id="s-ped" data-fmt="money" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></label>
 </div>
 <div class="big res" aria-live="polite">
 <div><b id="r-min">–</b><span>valor mínimo da tonelada, para não ter prejuízo</span></div>
@@ -164,7 +164,7 @@ h2{margin-top:26px}
 </div>
 <ul class="det" id="m-det"></ul>
 <h2>Motorista neste mês</h2>
-<label for="m-mot" class="one">Salário do motorista <span class="hint">(mude só no mês que for diferente)</span><input type="text" id="m-mot" inputmode="decimal" autocomplete="off"></label>
+<label for="m-mot" class="one">Salário do motorista <span class="hint">(mude só no mês que for diferente)</span><input type="text" id="m-mot" data-fmt="money" inputmode="decimal" autocomplete="off"></label>
 <h2>Gastos fixos todo mês</h2>
 <div id="fixos"></div>
 <div class="btns"><button type="button" class="small" id="fx-add">+ Adicionar gasto fixo</button></div>
@@ -173,7 +173,7 @@ h2{margin-top:26px}
 <div class="imp">
 <div class="row">
 <label for="i-data">Data<input type="date" id="i-data"></label>
-<label for="i-val">Valor total<input type="text" id="i-val" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></label>
+<label for="i-val">Valor total<input type="text" id="i-val" data-fmt="money" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></label>
 </div>
 <label for="i-desc" class="one">O que foi<input type="text" id="i-desc" autocomplete="off" placeholder="Ex.: pneu estourado"></label>
 <div class="row">
@@ -212,6 +212,39 @@ const ymName=ym=>{const [y,m]=ym.split('-').map(Number);return MESES[m-1]+' de '
 const ymAdd=(ym,k)=>{let [y,m]=ym.split('-').map(Number);m+=k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+'-'+String(m).padStart(2,'0')};
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const r2=n=>Math.round(n*100)/100;
+
+/* ---------- formato de dinheiro e km enquanto digita ---------- */
+const grp=d=>d.replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function fmtLive(s,kind){
+  s=String(s||'');
+  if(kind==='km'){const d=s.replace(/\D/g,'').replace(/^0+(?=\d)/,'');return grp(d)}
+  const i=s.indexOf(',');
+  let ip=(i<0?s:s.slice(0,i)).replace(/\D/g,''),dp=i<0?'':s.slice(i+1).replace(/\D/g,'').slice(0,2);
+  if(!ip&&i<0)return '';
+  ip=ip.replace(/^0+(?=\d)/,'')||'0';
+  return 'R$ '+grp(ip)+(i<0?'':','+dp);
+}
+function fmtFinal(s,kind){
+  if(s===undefined||s===null||String(s).trim()==='')return '';
+  if(kind==='km'){const n=int(s);return n>=0?nf(n,0):''}
+  const n=dec(s);return n>=0?'R$ '+nf(n,2):String(s);
+}
+document.addEventListener('input',e=>{
+  const t=e.target,k=t?.dataset?.fmt;if(!k)return;
+  const raw=t.value,pos=t.selectionStart??raw.length;
+  const keep=raw.slice(0,pos).replace(k==='km'?/\D/g:/[^\d,]/g,'').length;
+  const out=fmtLive(raw,k);if(out===raw)return;
+  t.value=out;
+  let p=0,c=0;const re=k==='km'?/\d/:/[\d,]/;
+  while(p<out.length&&c<keep){if(re.test(out[p]))c++;p++}
+  if(keep===0)p=out.startsWith('R$ ')?3:0;
+  try{t.setSelectionRange(p,p)}catch(x){}
+},true);
+document.addEventListener('focusout',e=>{
+  const t=e.target,k=t?.dataset?.fmt;if(!k)return;
+  const out=fmtFinal(t.value,k);if(out===t.value)return;
+  t.value=out;t.dispatchEvent(new Event('input',{bubbles:true}));
+});
 
 /* ---------- dados ---------- */
 const DEF=()=>({v:4,cons:'3',via:'3',luc:'20',mot:'',motMes:{},
@@ -314,12 +347,12 @@ $('nova').addEventListener('click',()=>{
 /* ---------- pastinha da viagem ---------- */
 let curId=null;
 const cur=()=>st.viagens.find(v=>v.id===curId);
-function inp(id,f,val,ph,mode){return '<input type="text" id="'+id+'" data-v="'+f+'" value="'+esc(val)+'" placeholder="'+ph+'" autocomplete="off"'+(mode?' inputmode="'+mode+'"':'')+'>'}
+function inp(id,f,val,ph,mode,fmt){return '<input type="text" id="'+id+'" data-v="'+f+'" value="'+esc(fmt?fmtFinal(val,fmt):val)+'" placeholder="'+ph+'" autocomplete="off"'+(fmt?' data-fmt="'+fmt+'"':'')+(mode?' inputmode="'+mode+'"':'')+'>'}
 function lineHTML(l,i){
   return '<div class="ln" data-id="'+esc(l.id)+'">'+
   '<input type="text" data-l="loc" value="'+esc(l.loc)+'" aria-label="Local da linha '+(i+1)+'" placeholder="Local" autocomplete="off">'+
-  '<input type="text" data-l="pr" value="'+esc(l.pr)+'" aria-label="Preço do litro da linha '+(i+1)+'" placeholder="R$ / litro" inputmode="decimal" autocomplete="off">'+
-  '<input type="text" data-l="km" value="'+esc(l.km)+'" aria-label="Km rodados da linha '+(i+1)+'" placeholder="km" inputmode="numeric" autocomplete="off">'+
+  '<input type="text" data-l="pr" value="'+esc(fmtFinal(l.pr,'money'))+'" aria-label="Preço do litro da linha '+(i+1)+'" placeholder="R$ / litro" data-fmt="money" inputmode="decimal" autocomplete="off">'+
+  '<input type="text" data-l="km" value="'+esc(fmtFinal(l.km,'km'))+'" aria-label="Km rodados da linha '+(i+1)+'" placeholder="km" data-fmt="km" inputmode="numeric" autocomplete="off">'+
   '<div class="out"><span data-o></span><button type="button" data-del aria-label="Apagar linha '+(i+1)+'">Apagar</button></div></div>';
 }
 function drawTrip(id){
@@ -330,14 +363,14 @@ function drawTrip(id){
   '<label for="v-dest">Para onde<input type="text" id="v-dest" data-v="dest" value="'+esc(v.dest)+'" placeholder="Ex.: Manaus → Porto Velho" autocomplete="off"></label></div>'+
   '<div class="big" aria-live="polite"><div><b id="v-lucro">–</b><span>lucro da viagem</span></div><div><b id="v-km">–</b><span>km rodados</span></div></div>'+
   '<h2>Frete</h2><div class="row"><label for="v-ton">Toneladas'+inp('v-ton','ton',v.ton,'19','decimal')+'</label>'+
-  '<label for="v-ptn">Preço da tonelada'+inp('v-ptn','ptn',v.ptn,'R$ 0,00','decimal')+'</label></div>'+
+  '<label for="v-ptn">Preço da tonelada'+inp('v-ptn','ptn',v.ptn,'R$ 0,00','decimal','money')+'</label></div>'+
   '<label class="check"><input type="checkbox" id="v-rec" data-v="rec"'+(v.rec?' checked':'')+'> Frete já recebido</label>'+
   '<h2>Diesel em cada posto</h2><p class="hint" id="v-cons"></p>'+
   '<div class="grid"><div class="gh"><span>Local</span><span>Preço do litro</span><span>Km rodados</span></div><div id="v-linhas">'+v.linhas.map(lineHTML).join('')+'</div></div>'+
   '<div class="btns"><button type="button" id="v-add">+ Adicionar posto</button></div>'+
-  '<h2>Outros gastos da viagem</h2><div class="row"><label for="v-ped">Pedágio'+inp('v-ped','ped',v.ped,'R$ 0,00','decimal')+'</label>'+
-  '<label for="v-com">Comida'+inp('v-com','com',v.com,'R$ 0,00','decimal')+'</label></div>'+
-  '<label for="v-out" class="one">Outros (chapa, lavagem…)'+inp('v-out','out',v.out,'R$ 0,00','decimal')+'</label>'+
+  '<h2>Outros gastos da viagem</h2><div class="row"><label for="v-ped">Pedágio'+inp('v-ped','ped',v.ped,'R$ 0,00','decimal','money')+'</label>'+
+  '<label for="v-com">Comida'+inp('v-com','com',v.com,'R$ 0,00','decimal','money')+'</label></div>'+
+  '<label for="v-out" class="one">Outros (chapa, lavagem…)'+inp('v-out','out',v.out,'R$ 0,00','decimal','money')+'</label>'+
   '<h2>Resumo</h2><ul class="det" id="v-det"></ul>'+
   '<h2>Anotações</h2><label for="v-obs" class="one"><span class="hint">O que aconteceu na viagem, cliente, combinado de pagamento…</span><textarea id="v-obs" data-v="obs">'+esc(v.obs)+'</textarea></label>'+
   '<div class="btns"><button type="button" data-go="viagens">Pronto</button><button type="button" class="danger" id="v-del">Apagar viagem</button></div>'+
@@ -378,7 +411,7 @@ $('vbody').addEventListener('click',e=>{
 });
 
 /* ---------- simulação ---------- */
-function fillSim(){$('s-preco').value=sim.preco;$('s-dist').value=sim.dist;$('s-ton').value=sim.ton;$('s-ped').value=sim.ped;$('a-cons').value=st.cons;$('a-via').value=st.via;$('a-luc').value=st.luc}
+function fillSim(){$('s-preco').value=fmtFinal(sim.preco,'money');$('s-dist').value=fmtFinal(sim.dist,'km');$('s-ton').value=sim.ton;$('s-ped').value=fmtFinal(sim.ped,'money');$('a-cons').value=st.cons;$('a-via').value=st.via;$('a-luc').value=st.luc}
 function simulate(){
   const pr=num(sim.preco),dist=num(sim.dist),ton=num(sim.ton),c=cons(),ped=num(sim.ped),luc=dec(st.luc)||0;
   if(!(pr>0&&dist>0&&ton>0&&c>0)){$('r-min').textContent='–';$('r-ide').textContent='–';$('r-det').innerHTML='<li><span>'+(pr>0&&dist>0?'Confira a carga e o consumo.':'Coloque o preço médio do litro e a distância.')+'</span><span></span></li>';return}
@@ -397,10 +430,10 @@ for(const [id,k] of [['s-preco','preco'],['s-dist','dist'],['s-ton','ton'],['s-p
 for(const [id,k] of [['a-cons','cons'],['a-via','via'],['a-luc','luc']])$(id).addEventListener('input',e=>{st[k]=e.target.value;changed();simulate()});
 
 /* ---------- mês ---------- */
-function fxHTML(f,i){return '<div class="fx" data-id="'+esc(f.id)+'"><input type="text" data-fx="n" value="'+esc(f.n)+'" aria-label="Nome do gasto fixo '+(i+1)+'" placeholder="Nome" autocomplete="off"><input type="text" data-fx="v" value="'+esc(f.v)+'" aria-label="Valor por mês de '+esc(f.n||'gasto '+(i+1))+'" placeholder="R$ 0,00" inputmode="decimal" autocomplete="off"><button type="button" data-fxdel aria-label="Apagar '+esc(f.n||'gasto')+'">Apagar</button></div>'}
+function fxHTML(f,i){return '<div class="fx" data-id="'+esc(f.id)+'"><input type="text" data-fx="n" value="'+esc(f.n)+'" aria-label="Nome do gasto fixo '+(i+1)+'" placeholder="Nome" autocomplete="off"><input type="text" data-fx="v" data-fmt="money" value="'+esc(fmtFinal(f.v,'money'))+'" aria-label="Valor por mês de '+esc(f.n||'gasto '+(i+1))+'" placeholder="R$ 0,00" inputmode="decimal" autocomplete="off"><button type="button" data-fxdel aria-label="Apagar '+esc(f.n||'gasto')+'">Apagar</button></div>'}
 function drawMes(){
   $('m-tit').textContent=ymName(mesAtual);
-  $('m-mot').value=st.motMes[mesAtual]!==undefined?st.motMes[mesAtual]:st.mot;
+  $('m-mot').value=fmtFinal(st.motMes[mesAtual]!==undefined?st.motMes[mesAtual]:st.mot,'money');
   $('fixos').innerHTML=st.fixos.map(fxHTML).join('');
   if(!$('i-data').value)$('i-data').value=today();
   drawImp();updMes();

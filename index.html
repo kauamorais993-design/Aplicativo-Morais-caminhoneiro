@@ -106,6 +106,12 @@ h2{margin-top:26px}
 .bar #save{width:auto;min-width:140px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .danger{color:var(--red);border-color:var(--red)}
 .cg,.cgh{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#mes .big{margin-bottom:0}
+#mes .big b{color:var(--ink);font-size:clamp(20px,5.6vw,32px)}
+#mes .big .falta b{color:var(--red)}
+#mes .big .ok b{color:var(--slate)}
+.prog{height:14px;background:var(--line);margin:0 0 8px}
+.prog i{display:block;height:100%;width:0;background:var(--slate)}
 </style>
 </head>
 <body>
@@ -119,7 +125,7 @@ h2{margin-top:26px}
 
 <section id="viagens" role="tabpanel">
 <h1>Viagens</h1>
-<p class="lead">Cada viagem é uma pastinha com data, km, diesel de cada posto, frete, lucro e anotações. Toque numa viagem para ver ou mudar.</p>
+<p class="lead">Cada viagem é uma pastinha com frete, diesel e anotações. Ao gravar, ela já entra na soma do mês.</p>
 <button type="button" class="main" id="nova">+ Nova viagem</button>
 <ul class="vlist" id="vlist"></ul>
 </section>
@@ -153,17 +159,26 @@ h2{margin-top:26px}
 <label for="a-via">Viagens num mês normal<input type="text" id="a-via" inputmode="numeric" autocomplete="off"></label>
 </div>
 <label for="a-luc" class="one">Lucro desejado no valor ideal (%)<input type="text" id="a-luc" inputmode="decimal" autocomplete="off"></label>
-<p class="note">O consumo também calcula os litros das viagens. As viagens num mês servem só para a Simulação. Nas viagens salvas, os gastos fixos e o motorista do mês são divididos pelas viagens anotadas naquele mês.</p>
+<p class="note">O consumo também calcula os litros das viagens. As viagens num mês servem só para a Simulação. Os gastos fixos ficam na aba Mês.</p>
 </details>
 </section>
 
 <section id="mes" role="tabpanel" hidden>
 <div class="mnav"><button type="button" class="small" id="m-prev" aria-label="Mês anterior">←</button><h1 id="m-tit">Mês</h1><button type="button" class="small" id="m-next" aria-label="Próximo mês">→</button></div>
 <div class="big" aria-live="polite">
-<div><b id="m-res">–</b><span>resultado do mês</span></div>
-<div><b id="m-arec">–</b><span>frete ainda a receber</span></div>
+<div><b id="m-frete">–</b><span>em fretes no mês</span></div>
+<div class="falta" id="m-falta-c"><b id="m-falta">–</b><span id="m-falta-l">falta para bater a meta</span></div>
+<div><b id="m-rec">–</b><span>já recebido</span></div>
+<div><b id="m-arec">–</b><span>ainda a receber</span></div>
 </div>
+<div class="prog" id="m-prog" role="progressbar" aria-label="Quanto da meta já foi batido" aria-valuemin="0" aria-valuemax="100"><i id="m-bar"></i></div>
+<p class="hint" id="m-ritmo"></p>
+<label for="m-meta" class="one">Lucro que você quer no mês, depois de tudo pago<input type="text" id="m-meta" data-fmt="money" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00"></label>
+<p class="hint" id="m-meta-h"></p>
+<h2>Resultado do mês</h2>
 <ul class="det" id="m-det"></ul>
+<h2>Viagens deste mês</h2>
+<ul class="vlist" id="m-vlist"></ul>
 <h2>Motorista neste mês</h2>
 <label for="m-mot" class="one">Salário do motorista <span class="hint">(mude só no mês que for diferente)</span><input type="text" id="m-mot" data-fmt="money" inputmode="decimal" autocomplete="off"></label>
 <h2>Gastos fixos todo mês</h2>
@@ -186,7 +201,7 @@ h2{margin-top:26px}
 <ul class="vlist" id="ilist"></ul>
 </section>
 
-<p class="note" id="ver">Versão de 23/12, 12h35</p>
+<p class="note" id="ver">Versão de 26/12</p>
 <div class="bar" id="bar"><span id="msg" role="status"></span><button type="button" class="main" id="save" hidden>Salvar</button></div>
 </main>
 <script>{
@@ -196,7 +211,7 @@ const KEY='caminhao-planilha-v4',PKEY='caminhao-planilha-pendente-v4',SKEY='cami
 const SHELL=$('root').outerHTML;
 const CSS=$('css')?.textContent||'';
 const APP=$('app')?.textContent||'';
-const HEAD='<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>Planilha do caminhão</title>\n<meta name="claude:search" content="Planilha de celular para uma pequena empresa de transporte com um caminhão. Cada viagem vira uma pastinha com data, frete por tonelada, diesel de cada posto com litros calculados, outros gastos, lucro e anotações. Uma aba simula o valor mínimo e o ideal da tonelada antes de sair, e outra mostra o resultado do mês com gastos fixos e imprevistos à vista ou parcelados. Também chamada de controle de frete ou gestão de caminhão.">';
+const HEAD='<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>Planilha do caminhão</title>\n<meta name="claude:search" content="Planilha de celular para uma pequena empresa de transporte com um caminhão. Cada viagem vira uma pastinha com data, frete por tonelada, diesel de cada posto com litros calculados, outros gastos, sobra e anotações. Uma aba simula o valor mínimo e o ideal da tonelada antes de sair, e outra soma as viagens do mês, desconta e mostra quanto lucro falta, com gastos fixos e imprevistos à vista ou parcelados. Também chamada de controle de frete ou gestão de caminhão.">';
 const DATA_TXT=ART?$('data').textContent:'';
 
 /* ---------- utilidades ---------- */
@@ -249,7 +264,7 @@ document.addEventListener('focusout',e=>{
 });
 
 /* ---------- dados ---------- */
-const DEF=()=>({v:4,cons:'3',via:'3',luc:'20',mot:'',motMes:{},
+const DEF=()=>({v:4,cons:'3',via:'3',luc:'20',mot:'',motMes:{},lucMes:{},
   fixos:[['Seguro',''],['Consignado',''],['Excel',''],['Simples / CT-e',''],['MEI','']].map(([n,v])=>({id:nid(),n,v})),
   viagens:[],imprevistos:[]});
 let st=DEF();
@@ -257,14 +272,24 @@ try{const o=ART?JSON.parse(DATA_TXT):JSON.parse(localStorage.getItem(KEY)||'null
 let dirty=false,busy=false;
 if(ART){let p=null;try{p=JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){}if(p&&p.base===DATA_TXT&&p.st&&p.st.v===4){st=p.st;dirty=true}}
 
+/* acrescenta uma vez os gastos fixos novos, sem valor: o repositório é público e os valores ficam só no celular */
+function migrar(){
+  st.lucMes=st.lucMes||{};
+  if(st.fxv===2)return;
+  const nome='Parcela mensal bancos',cs=st.fixos.find(x=>x.n==='Consignado');
+  if(cs&&!st.fixos.some(x=>x.n===nome))cs.n=nome;
+  for(const n of [nome,'Seguro','Pneus','IPVA','Logística','Pedágio e balsa','Manutenção','Comida das viagens'])
+    if(!st.fixos.some(x=>x.n===n))st.fixos.push({id:nid(),n,v:''});
+  st.fxv=2;
+}
+migrar();
+
 let sim={preco:'',dist:'',ton:'19',ped:''};
 try{sim={...sim,...(JSON.parse(localStorage.getItem(SKEY)||'{}')||{})}}catch(e){}
 
 /* ---------- contas ---------- */
 const cons=()=>num(st.cons);
 const viasMes=()=>num(st.via)||1;
-const ymV=v=>ymOf(v.d)||ymOf(today());
-const viagensNoMes=ym=>Math.max(1,st.viagens.filter(v=>ymV(v)===ym).length);
 const motDoMes=ym=>st.motMes[ym]!==undefined&&st.motMes[ym]!==''?num(st.motMes[ym]):num(st.mot);
 const fixosSoma=()=>st.fixos.reduce((a,f)=>a+num(f.v),0);
 const fixosDoMes=ym=>fixosSoma()+motDoMes(ym);
@@ -275,9 +300,7 @@ function viagem(v){
   const km=ls.reduce((a,x)=>a+x.km,0),lit=ls.reduce((a,x)=>a+x.lit,0),diesel=ls.reduce((a,x)=>a+x.val,0);
   const outros=num(v.ped)+num(v.com)+num(v.out);
   const frete=r2(cargas(v).reduce((s,c)=>s+num(c.ton)*num(c.ptn),0));
-  const sobra=frete-diesel-outros;
-  const ym=ymV(v),nv=viagensNoMes(ym),parte=fixosDoMes(ym)/nv;
-  return {km,lit,diesel,outros,frete,sobra,parte,nv,ym,lucro:sobra-parte};
+  return {km,lit,diesel,outros,frete,sobra:frete-diesel-outros};
 }
 function imprevMes(i,ym){
   const n=i.forma==='n'?Math.max(1,int(i.parc)||1):1,start=ymOf(i.d);if(!start)return 0;
@@ -285,12 +308,23 @@ function imprevMes(i,ym){
   return 0;
 }
 
+/* a meta de lucro escrita num mês vale para os seguintes, até ser mudada; vazia = só cobrir os gastos do mês */
+function metaEscrita(ym){const k=Object.keys(st.lucMes).filter(x=>x<=ym).sort().pop();return k?st.lucMes[k]:''}
+const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+function precoDest(v){
+  const d=semAc(v.dest);if(!d)return '';
+  const ant=st.viagens.filter(x=>x!==v&&semAc(x.dest)===d).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+  for(const x of ant){const c=cargas(x).filter(y=>num(y.ptn)>0).pop();if(c)return c.ptn}
+  return '';
+}
+
 /* ---------- guardar ---------- */
 function setMsg(t,err){const m=$('msg');m.textContent=t;m.className=err?'err':'';clearTimeout(setMsg.t);if(t&&!err&&!/não salv/i.test(t))setMsg.t=setTimeout(()=>{if(m.textContent===t)m.textContent=''},2500)}
 let tmr=null;
+function guardar(ok){clearTimeout(tmr);try{localStorage.setItem(KEY,JSON.stringify(st));dirty=false;setMsg(ok)}catch(e){setMsg('Não consegui guardar no celular. Confira se o modo privado do Safari está desligado.',true)}}
 function changed(){
   dirty=true;
-  if(!ART){clearTimeout(tmr);tmr=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(st));dirty=false;setMsg('Guardado neste celular.')}catch(e){setMsg('Não consegui guardar no celular. Confira se o modo privado do Safari está desligado.',true)}},500)}
+  if(!ART){clearTimeout(tmr);tmr=setTimeout(()=>guardar('Guardado neste celular.'),500)}
   else{try{localStorage.setItem(PKEY,JSON.stringify({base:DATA_TXT,st}))}catch(e){}$('save').hidden=false}
 }
 const artP=ART?new Promise(res=>{let n=0;const go=()=>{if(window.claude?.use){window.claude.use('artifact').then(a=>res(a||null),()=>res(null))}else if(++n<40)setTimeout(go,250);else res(null)};go()}):Promise.resolve(null);
@@ -299,12 +333,12 @@ function build(data){
   return '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n'+HEAD+'\n<style id="css">'+CSS+'</style>\n</head>\n<body>\n'+SHELL+'\n<'+S+' type="application/json" id="data">'+json+'</'+S+'>\n<'+S+' id="app">'+APP+'</'+S+'>\n</body>\n</html>\n';
 }
 function pend(t){$('pend').hidden=!t;$('pend').textContent=t||''}
-async function saveArt(){
+async function saveArt(ok){
   if(busy)return;busy=true;$('save').disabled=true;setMsg('Salvando…');
   const art=await Promise.race([artP,new Promise(r=>setTimeout(()=>r(null),20000))]);
   const done=()=>{busy=false;$('save').disabled=false};
   if(!art){pend('A página não conseguiu salvar agora. O que você anotou continua guardado neste celular; toque em Salvar de novo daqui a pouco.');setMsg('Ainda não salvo.',true);done();return}
-  try{await art.publish(build(st));try{localStorage.removeItem(PKEY)}catch(e){}dirty=false;$('save').hidden=true;pend('');setMsg('Salvo.');done()}
+  try{await art.publish(build(st));try{localStorage.removeItem(PKEY)}catch(e){}dirty=false;$('save').hidden=$('viagem').hidden;pend('');setMsg(ok||'Salvo.');done()}
   catch(err){
     const c=String(err?.code||err?.message||err);
     if(/conflict/i.test(c))setMsg('Alguém salvou ao mesmo tempo. A página vai recarregar.',true);
@@ -312,7 +346,15 @@ async function saveArt(){
     done();
   }
 }
-$('save').addEventListener('click',saveArt);
+/* na viagem, o botão grava e volta para a lista; nas outras abas, só salva o que mudou */
+function botao(view){const t=view==='viagem';$('save').textContent=t?'Gravar viagem':'Salvar';$('save').hidden=!(t||(ART&&dirty))}
+$('save').addEventListener('click',()=>{
+  if($('viagem').hidden){saveArt();return}
+  const v=cur();if(v&&!v.d){v.d=today();changed()}
+  const ok=v&&!vazia(v)?'Viagem gravada. Já entrou em '+ymName(ymOf(v.d))+'.':'';
+  go('viagens');
+  if(ART){if(dirty)saveArt(ok);else if(ok)setMsg(ok)}else guardar(ok);
+});
 
 /* ---------- navegação ---------- */
 let mesAtual=ymOf(today());
@@ -327,6 +369,7 @@ function route(){
   for(const s of ['viagens','viagem','simulacao','mes'])$(s).hidden=s!==view;
   const tab=view==='viagem'?'viagens':view;
   document.querySelectorAll('.tabs [role=tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.go===tab)));
+  botao(view);
   if(view==='viagens')drawList();
   if(view==='viagem')drawTrip(vid);
   if(view==='simulacao'){fillSim();simulate()}
@@ -339,7 +382,7 @@ addEventListener('hashchange',()=>{route();scrollTo(0,0)});
 function drawList(){
   const vs=st.viagens.slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   $('vlist').innerHTML=vs.length?vs.map(v=>{const c=viagem(v);
-    return '<li><button type="button" class="it" data-open="'+esc(v.id)+'"><div class="top"><span>'+esc(dBR(v.d))+(v.dest?' · '+esc(v.dest):'')+(v.rec?'':(c.frete>0?'<span class="tag">a receber</span>':''))+'</span><b class="'+(c.lucro<0?'neg':'')+'">'+brl(c.lucro)+'</b></div>'+
+    return '<li><button type="button" class="it" data-open="'+esc(v.id)+'"><div class="top"><span>'+esc(dBR(v.d))+(v.dest?' · '+esc(v.dest):'')+(v.rec?'':(c.frete>0?'<span class="tag">a receber</span>':''))+'</span><b class="'+(c.sobra<0?'neg':'')+'">'+brl(c.sobra)+'</b></div>'+
     '<div class="sub">'+nf(c.km,0)+' km · diesel '+brl(c.diesel)+' · frete '+brl(c.frete)+'</div></button></li>'}).join('')
     :'<li class="empty" style="padding:18px;color:var(--mute)">Nenhuma viagem salva ainda. Toque em Nova viagem para criar a primeira pastinha.</li>';
 }
@@ -366,26 +409,27 @@ function lineHTML(l,i){
   '<input type="text" data-l="km" value="'+esc(fmtFinal(l.km,'km'))+'" aria-label="Km rodados da linha '+(i+1)+'" placeholder="km" data-fmt="km" inputmode="numeric" autocomplete="off">'+
   '<div class="out"><span data-o></span><button type="button" data-del aria-label="Apagar linha '+(i+1)+'">Apagar</button></div></div>';
 }
+function destinos(){const m=new Map([['apui','Apuí'],['matupi','Matupi']]);st.viagens.forEach(x=>{const k=semAc(x.dest);if(k&&!m.has(k))m.set(k,x.dest.trim())});return [...m.values()].map(x=>'<option value="'+esc(x)+'"></option>').join('')}
 function drawTrip(id){
   curId=id;const v=cur();if(!v)return;
   $('v-tit').textContent='Viagem de '+dBR(v.d);
   $('vbody').innerHTML=
   '<div class="row"><label for="v-d">Data<input type="date" id="v-d" data-v="d" value="'+esc(v.d)+'"></label>'+
-  '<label for="v-dest">Para onde<input type="text" id="v-dest" data-v="dest" value="'+esc(v.dest)+'" placeholder="Ex.: Manaus → Porto Velho" autocomplete="off"></label></div>'+
-  '<div class="big" aria-live="polite"><div><b id="v-lucro">–</b><span>lucro da viagem</span></div><div><b id="v-km">–</b><span>km rodados</span></div></div>'+
-  '<h2>Frete</h2><p class="hint">Uma linha para cada carga. Se carregou 10 t num preço e mais 9 t em outro, use duas linhas.</p>'+
+  '<label for="v-dest">Para onde<input type="text" id="v-dest" data-v="dest" value="'+esc(v.dest)+'" placeholder="Ex.: Apuí" list="dests" autocomplete="off"></label></div><datalist id="dests">'+destinos()+'</datalist>'+
+  '<div class="big" aria-live="polite"><div><b id="v-lucro">–</b><span>sobra da viagem</span></div><div><b id="v-km">–</b><span>km rodados</span></div></div>'+
+  '<h2>Frete</h2><p class="hint">Uma linha para cada carga. Se carregou 10 t num preço e mais 9 t em outro, use duas linhas. O preço vem da última viagem para o mesmo destino e você pode mudar.</p>'+
   '<div class="grid"><div class="gh cgh"><span>Toneladas</span><span>Preço da tonelada</span></div><div id="v-cargas">'+cargas(v).map(cargaHTML).join('')+'</div></div>'+
   '<div class="btns"><button type="button" id="v-cadd">+ Adicionar carga</button></div>'+
   '<label class="check"><input type="checkbox" id="v-rec" data-v="rec"'+(v.rec?' checked':'')+'> Frete já recebido</label>'+
   '<h2>Diesel em cada posto</h2><p class="hint" id="v-cons"></p>'+
   '<div class="grid"><div class="gh"><span>Local</span><span>Preço do litro</span><span>Km rodados</span></div><div id="v-linhas">'+v.linhas.map(lineHTML).join('')+'</div></div>'+
   '<div class="btns"><button type="button" id="v-add">+ Adicionar posto</button></div>'+
-  '<h2>Outros gastos da viagem</h2><div class="row"><label for="v-ped">Pedágio'+inp('v-ped','ped',v.ped,'R$ 0,00','decimal','money')+'</label>'+
+  '<h2>Outros gastos da viagem</h2><p class="hint">Pedágio e comida normais já entram no mês. Anote aqui só o que passar disso.</p><div class="row"><label for="v-ped">Pedágio'+inp('v-ped','ped',v.ped,'R$ 0,00','decimal','money')+'</label>'+
   '<label for="v-com">Comida'+inp('v-com','com',v.com,'R$ 0,00','decimal','money')+'</label></div>'+
   '<label for="v-out" class="one">Outros (chapa, lavagem…)'+inp('v-out','out',v.out,'R$ 0,00','decimal','money')+'</label>'+
   '<h2>Resumo</h2><ul class="det" id="v-det"></ul>'+
   '<h2>Anotações</h2><label for="v-obs" class="one"><span class="hint">O que aconteceu na viagem, cliente, combinado de pagamento…</span><textarea id="v-obs" data-v="obs">'+esc(v.obs)+'</textarea></label>'+
-  '<div class="btns"><button type="button" data-go="viagens">Pronto</button><button type="button" class="danger" id="v-del">Apagar viagem</button></div>'+
+  '<div class="btns"><button type="button" class="danger" id="v-del">Apagar viagem</button></div>'+
   '<div class="btns" id="v-del-ok" hidden><span style="align-self:center">Apagar esta viagem e tudo o que tem nela?</span><button type="button" class="small danger" id="v-del-sim">Sim, apagar</button><button type="button" class="small" id="v-del-nao">Não</button></div>';
   updTrip();
 }
@@ -397,15 +441,13 @@ function updTrip(){
   $('v-cons').textContent='Os litros são calculados com '+nf(cons()||0,2)+' km por litro (muda em Simulação › Ajustes).';
   $('v-linhas').querySelectorAll('.ln').forEach(el=>{const l=v.linhas.find(x=>x.id===el.dataset.id);if(!l)return;const r=linha(l),o=el.querySelector('[data-o]');
     if(r.ok)o.innerHTML='<b>'+nf(r.lit,1)+' litros</b> · <b>'+brl(r.val)+'</b>';else o.textContent=(l.pr||l.km)?'Falta o preço ou os km':''});
-  $('v-lucro').textContent=brl(c.lucro);$('v-lucro').style.color=c.lucro<0?'var(--red)':'';
+  $('v-lucro').textContent=brl(c.sobra);$('v-lucro').style.color=c.sobra<0?'var(--red)':'var(--ink)';
   $('v-km').textContent=nf(c.km,0);
   $('v-det').innerHTML=
    '<li><span>Frete ('+nf(tonT,1).replace(/,0$/,'')+' t'+(nCg>1?', '+nCg+' cargas':'')+')</span><span>'+brl(c.frete)+'</span></li>'+
    '<li><span>Diesel ('+nf(c.lit,0)+' litros)</span><span>'+brl(-c.diesel)+'</span></li>'+
    (c.outros?'<li><span>Pedágio, comida e outros</span><span>'+brl(-c.outros)+'</span></li>':'')+
-   '<li class="tot"><span>Sobra da viagem</span><span>'+brl(c.sobra)+'</span></li>'+
-   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(c.ym))+' ÷ '+c.nv+(c.nv===1?' viagem':' viagens')+' de '+MESES[Number(c.ym.slice(5))-1]+')</span><span>'+brl(-c.parte)+'</span></li>'+
-   '<li class="tot"><span>Lucro da viagem</span><span>'+brl(c.lucro)+'</span></li>';
+   '<li class="tot"><span>Sobra da viagem</span><span>'+brl(c.sobra)+'</span></li>';
   $('v-tit').textContent='Viagem de '+dBR(v.d);
 }
 $('vbody').addEventListener('input',e=>{
@@ -416,7 +458,11 @@ $('vbody').addEventListener('input',e=>{
   else return;
   changed();updTrip();
 });
-$('vbody').addEventListener('change',e=>{if(e.target.type==='checkbox'){const v=cur();if(v){v.rec=e.target.checked;changed();updTrip()}}});
+$('vbody').addEventListener('change',e=>{
+  if(e.target.dataset.v==='dest'){const v=cur(),p=v&&precoDest(v);if(!p)return;
+    $('v-cargas').querySelectorAll('.cg').forEach(el=>{const x=cargas(v).find(y=>y.id===el.dataset.id);if(x&&!x.ptn){x.ptn=p;el.querySelector('[data-c=ptn]').value=fmtFinal(p,'money')}});
+    changed();updTrip();return}
+  if(e.target.type==='checkbox'){const v=cur();if(v){v.rec=e.target.checked;changed();updTrip()}}});
 $('vbody').addEventListener('click',e=>{
   const v=cur();if(!v)return;const t=e.target;
   if(t.closest('[data-cdel]')){const id=t.closest('.cg').dataset.id;v.cargas=cargas(v).filter(x=>x.id!==id);if(!v.cargas.length)v.cargas.push({id:nid(),ton:'',ptn:''});changed();drawTrip(v.id);return}
@@ -439,7 +485,7 @@ function simulate(){
   $('r-ide-l').textContent='valor ideal da tonelada, com '+nf(luc,0)+'% de lucro';
   $('r-det').innerHTML='<li><span>Diesel ('+nf(lit,0)+' litros)</span><span>'+brl(diesel)+'</span></li>'+
    (ped?'<li><span>Pedágio e comida</span><span>'+brl(ped)+'</span></li>':'')+
-   '<li><span>Parte dos gastos fixos e motorista ('+brl(fixosDoMes(ym))+' ÷ '+nf(viasMes(),0)+' viagens no mês)</span><span>'+brl(parte)+'</span></li>'+
+   '<li><span>Parte dos custos do mês</span><span>'+brl(parte)+'</span></li>'+
    '<li class="tot"><span>Custo da viagem (frete mínimo)</span><span>'+brl(custo)+'</span></li>'+
    '<li><span>Frete ideal ('+nf(ton,1).replace(/,0$/,'')+' t)</span><span>'+brl(ideT*ton)+'</span></li>'+
    '<li><span>Lucro com o frete ideal</span><span>'+brl(ideT*ton-custo)+'</span></li>';
@@ -454,6 +500,7 @@ function drawMes(){
   $('m-mot').value=fmtFinal(st.motMes[mesAtual]!==undefined?st.motMes[mesAtual]:st.mot,'money');
   $('fixos').innerHTML=st.fixos.map(fxHTML).join('');
   if(!$('i-data').value)$('i-data').value=today();
+  $('m-meta').value=fmtFinal(metaEscrita(mesAtual),'money');
   drawImp();updMes();
 }
 function updMes(){
@@ -462,18 +509,30 @@ function updMes(){
   const arec=vs.filter(x=>!x.v.rec).reduce((a,x)=>a+x.c.frete,0);
   const mot=motDoMes(ym),fx=fixosSoma(),imp=st.imprevistos.reduce((a,i)=>a+imprevMes(i,ym),0);
   const res=frete-gv-mot-fx-imp;
-  $('m-res').textContent=brl(res);$('m-res').style.color=res<0?'var(--red)':'';
-  $('m-arec').textContent=brl(arec);
+  const ton=vs.reduce((a,x)=>a+cargas(x.v).reduce((s,c)=>s+(num(c.ptn)>0?num(c.ton):0),0),0);
+  const sobra=frete-gv,gastos=mot+fx+imp,luc=num(metaEscrita(ym)),meta=gastos+luc,falta=r2(meta-sobra),pct=meta>0?Math.max(0,Math.floor(sobra/meta*100)):100;
+  $('m-frete').textContent=brl(frete);$('m-rec').textContent=brl(frete-arec);$('m-arec').textContent=brl(arec);
+  $('m-falta').textContent=brl(Math.abs(falta));$('m-falta-l').textContent=falta>0?(luc?'falta para bater a meta':'falta para pagar o mês'):(luc?'acima da meta':'de lucro no mês');$('m-falta-c').className=falta>0?'falta':'ok';
+  $('m-bar').style.width=Math.min(100,pct)+'%';$('m-prog').setAttribute('aria-valuenow',Math.min(100,pct));
+  const hoje=today(),ymH=ymOf(hoje),dia=Number(hoje.slice(8)),[yy,mm]=ym.split('-').map(Number),dias=new Date(yy,mm,0).getDate();
+  const comF=vs.filter(x=>x.c.frete>0),media=comF.length?sobra/comF.length:0,mais=falta>0&&media>0?Math.ceil(falta/media):0;
+  $('m-ritmo').textContent='As viagens deixaram '+brl(sobra)+' dos '+brl(meta)+' que o mês precisa ('+pct+'%). '+(ym===ymH?'Hoje é dia '+dia+' de '+dias+'. ':ym<ymH?'Mês encerrado. ':'')+(mais&&ym>=ymH?(mais===1?'Falta cerca de 1 viagem':'Faltam cerca de '+mais+' viagens')+' como a média deste mês.':'');
+  $('m-meta-h').textContent=(luc?'O mês precisa de '+brl(gastos)+' para os gastos e '+brl(luc)+' de lucro. Vale também para os próximos meses.':'Vazio, a conta é só para pagar os gastos do mês, sem lucro.');
+  $('m-vlist').innerHTML=vs.length?vs.sort((a,b)=>String(b.v.d).localeCompare(String(a.v.d))).map(({v,c})=>'<li><button type="button" class="it" data-go="viagem-'+esc(v.id)+'"><div class="top"><span>'+esc(dBR(v.d))+(v.dest?' · '+esc(v.dest):'')+(!v.rec&&c.frete>0?'<span class="tag">a receber</span>':'')+'</span><b>'+brl(c.frete)+'</b></div><div class="sub">sobra '+brl(c.sobra)+' depois do diesel e gastos da viagem</div></button></li>').join(''):'<li style="padding:18px 0;color:var(--mute)">Nenhuma viagem neste mês ainda.</li>';
   $('m-det').innerHTML='<li><span>Fretes ('+vs.length+(vs.length===1?' viagem':' viagens')+', '+nf(km,0)+' km)</span><span>'+brl(frete)+'</span></li>'+
    '<li><span>Diesel e gastos das viagens</span><span>'+brl(-gv)+'</span></li>'+
+   '<li class="tot"><span>Sobra das viagens</span><span>'+brl(sobra)+'</span></li>'+
    '<li><span>Motorista</span><span>'+brl(-mot)+'</span></li>'+
    '<li><span>Gastos fixos</span><span>'+brl(-fx)+'</span></li>'+
    '<li><span>Imprevistos deste mês</span><span>'+brl(-imp)+'</span></li>'+
-   '<li class="tot"><span>Resultado do mês</span><span>'+brl(res)+'</span></li>';
+   '<li class="tot"><span>Resultado do mês</span><span>'+brl(res)+'</span></li>'+
+   (ton>0?'<li><span>Resultado por tonelada ('+nf(ton,2).replace(/,?0+$/,'')+' t)</span><span>'+brl(res/ton)+'</span></li>':'')+
+   (km>0?'<li><span>Resultado por km</span><span>'+brl(res/km)+'</span></li>':'');
 }
 $('m-prev').addEventListener('click',()=>{mesAtual=ymAdd(mesAtual,-1);drawMes()});
 $('m-next').addEventListener('click',()=>{mesAtual=ymAdd(mesAtual,1);drawMes()});
 $('m-mot').addEventListener('input',e=>{st.motMes[mesAtual]=e.target.value;changed();updMes()});
+$('m-meta').addEventListener('input',e=>{st.lucMes[mesAtual]=e.target.value;changed();updMes()});
 $('fixos').addEventListener('input',e=>{const t=e.target,f=st.fixos.find(x=>x.id===t.closest('.fx')?.dataset.id);if(!f||!t.dataset.fx)return;f[t.dataset.fx]=t.value;changed();updMes()});
 $('fixos').addEventListener('click',e=>{const b=e.target.closest('[data-fxdel]');if(!b)return;const id=b.closest('.fx').dataset.id;st.fixos=st.fixos.filter(x=>x.id!==id);changed();drawMes()});
 $('fx-add').addEventListener('click',()=>{st.fixos.push({id:nid(),n:'',v:''});changed();drawMes();const fs=$('fixos').querySelectorAll('.fx');fs[fs.length-1].querySelector('input').focus()});
@@ -495,11 +554,10 @@ $('ilist').addEventListener('click',e=>{const b=e.target.closest('[data-idel]');
   if(b.dataset.c){st.imprevistos=st.imprevistos.filter(x=>x.id!==li.dataset.id);changed();drawImp();updMes()}else{b.dataset.c='1';b.textContent='Sim, apagar'}});
 
 /* ---------- início ---------- */
-if(ART&&dirty)$('save').hidden=false;
 route();
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({st,dirty}));
-if(hot?.ready)hot.ready(d=>{if(d&&d.dirty&&d.st&&d.st.v===4){st=d.st;dirty=true;$('save').hidden=!ART;route()}});
+if(hot?.ready)hot.ready(d=>{if(d&&d.dirty&&d.st&&d.st.v===4){st=d.st;migrar();dirty=true;route()}});
 if(!ART){
   if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator){
